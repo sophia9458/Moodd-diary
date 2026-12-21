@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>情緒小日記 | Mood Diary</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        .font-serif-tc { font-family: 'Noto Serif TC', serif; }
+
+        .surface-panel {
+            background: linear-gradient(180deg, rgba(24, 24, 27, 0.76) 0%, rgba(12, 12, 14, 0.9) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .diary-theme-joy {
+            background: linear-gradient(165deg, #241e12 0%, #15120d 58%, #0d0b09 100%);
+            border-color: rgba(217, 179, 108, 0.42);
+            color: #f6efe0;
+        }
+        .diary-theme-anger {
+            background: linear-gradient(165deg, #261416 0%, #160e10 58%, #0c090a 100%);
+            border-color: rgba(201, 106, 118, 0.42);
+            color: #f7e9eb;
+        }
+        .diary-theme-sorrow {
+            background: linear-gradient(165deg, #141b29 0%, #0f131d 58%, #090b10 100%);
+            border-color: rgba(132, 154, 198, 0.42);
+            color: #e8eef8;
+        }
+        .diary-theme-delight {
+            background: linear-gradient(165deg, #12211d 0%, #0d1513 58%, #080d0c 100%);
+            border-color: rgba(108, 176, 154, 0.42);
+            color: #e6f3ee;
+        }
+        .diary-theme-anxious {
+            background: linear-gradient(165deg, #1d1729 0%, #110e18 58%, #0a090f 100%);
+            border-color: rgba(164, 141, 204, 0.42);
+            color: #efeaf8;
+        }
+        .diary-theme-tired {
+            background: linear-gradient(165deg, #1f1d18 0%, #13120e 58%, #0b0a09 100%);
+            border-color: rgba(168, 158, 138, 0.38);
+            color: #f0ece3;
+        }
+
+        .mood-btn {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(16, 16, 19, 0.72);
+        }
+        .mood-btn:hover {
+            border-color: rgba(255, 255, 255, 0.22);
+            background: rgba(24, 24, 28, 0.92);
+        }
+        .mood-btn.active-mood {
+            border-color: rgba(228, 195, 132, 0.78);
+            background: rgba(28, 27, 25, 0.96);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        button:focus-visible, input:focus-visible, textarea:focus-visible {
+            outline: 1.5px solid rgba(228, 195, 132, 0.85);
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative overflow-x-hidden selection:bg-amber-200/20 selection:text-amber-100">
+
+    <canvas id="bgCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-35" aria-hidden="true"></canvas>
+
+    <!-- 頂部導覽 -->
+    <header class="relative z-20 border-b border-white/[0.07] backdrop-blur-md bg-zinc-950/80 sticky top-0">
+        <div class="max-w-3xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span id="audioDot" class="w-2 h-2 rounded-full bg-zinc-600 transition-colors" aria-hidden="true"></span>
+                <span class="font-orbitron text-xs md:text-sm font-bold tracking-[0.22em] text-zinc-100">MOOD DIARY</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="hidden sm:flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+                    <span>VOL</span>
+                    <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="背景音量" class="accent-amber-200 w-20 cursor-pointer">
+                </label>
+                <button type="button" id="toggleAudioBtn" aria-pressed="false" class="px-3.5 py-1.5 rounded-full border border-white/15 bg-zinc-900 hover:bg-zinc-800 text-[11px] font-mono tracking-wider text-zinc-200 cursor-pointer transition">
+                    播放氛圍
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative z-10 max-w-3xl mx-auto px-6 py-12 flex-grow w-full space-y-10">
+
+        <!-- 開場標題 -->
+        <section class="text-center space-y-3">
+            <div class="text-[11px] font-mono uppercase tracking-[0.28em] text-zinc-500">Quiet Capsule · Daily Entry</div>
+            <h1 class="font-serif-tc text-3xl md:text-4xl font-semibold tracking-wide text-zinc-100">
+                寫一小篇今天的日記，然後好好封存
+            </h1>
+            <p class="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+                寫下心裡想分享的事，留給她一句話、一個小舉動，再配上一首歌與一部電影。
+            </p>
+        </section>
+
+        <!-- Step 01: 情緒狀態 -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between text-[11px] font-mono tracking-[0.2em] text-zinc-500">
+                <span>01 · 此刻的狀態</span>
+                <span id="moodSynthLabel" class="text-zinc-400">喜 · 暖陽大調</span>
+            </div>
+            <div class="grid grid-cols-3 md:grid-cols-6 gap-2.5" role="group" aria-label="情緒狀態">
+                <button type="button" data-mood="joy" id="mood-joy" aria-pressed="true" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-amber-200/80"><span>01</span><span class="w-1.5 h-1.5 rounded-full bg-amber-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">喜</div>
+                </button>
+                <button type="button" data-mood="anger" id="mood-anger" aria-pressed="false" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-rose-200/80"><span>02</span><span class="w-1.5 h-1.5 rounded-full bg-rose-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">怒</div>
+                </button>
+                <button type="button" data-mood="sorrow" id="mood-sorrow" aria-pressed="false" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-indigo-200/80"><span>03</span><span class="w-1.5 h-1.5 rounded-full bg-indigo-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">哀</div>
+                </button>
+                <button type="button" data-mood="delight" id="mood-delight" aria-pressed="false" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-emerald-200/80"><span>04</span><span class="w-1.5 h-1.5 rounded-full bg-emerald-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">樂</div>
+                </button>
+                <button type="button" data-mood="anxious" id="mood-anxious" aria-pressed="false" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-violet-200/80"><span>05</span><span class="w-1.5 h-1.5 rounded-full bg-violet-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">焦慮</div>
+                </button>
+                <button type="button" data-mood="tired" id="mood-tired" aria-pressed="false" class="mood-btn p-3.5 rounded-xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-stone-300/80"><span>06</span><span class="w-1.5 h-1.5 rounded-full bg-stone-300/80"></span></div>
+                    <div class="font-serif-tc text-base font-semibold text-zinc-100 mt-2">疲憊</div>
+                </button>
+            </div>
+        </section>
+
+        <!-- 依心情推薦的歌與電影（各自獨立洗牌抽取） -->
+        <section class="surface-panel rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
+                <div>
+                    <div class="text-[10px] font-mono tracking-[0.22em] text-zinc-500">COMPANION PICKS · 依情緒推薦</div>
+                    <h2 class="font-serif-tc text-base font-semibold text-zinc-100 mt-0.5">陪你待在這個狀態裡的作品</h2>
+                </div>
+                <span class="text-[11px] font-mono text-zinc-500">可分別抽換</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <!-- 歌單卡片 -->
+                <div class="rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] text-amber-200/75">
+                            <span>SONG · 一首歌</span>
+                            <span id="songProgress" class="text-zinc-500">1/6</span>
+                        </div>
+                        <div id="recSongTitle" class="font-serif-tc text-base font-semibold text-zinc-100">——</div>
+                        <p id="recSongNote" class="text-xs text-zinc-400 leading-relaxed"></p>
+                    </div>
+                    <div class="pt-1">
+                        <button type="button" id="shuffleSongBtn" class="px-3 py-1.5 rounded-lg border border-white/15 bg-zinc-900 hover:bg-zinc-800 text-[11px] font-mono text-amber-200/90 cursor-pointer transition">
+                            換一首歌
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 電影片單卡片 -->
+                <div class="rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] text-amber-200/75">
+                            <span>FILM · 一部電影</span>
+                            <span id="filmProgress" class="text-zinc-500">1/6</span>
+                        </div>
+                        <div id="recFilmTitle" class="font-serif-tc text-base font-semibold text-zinc-100">——</div>
+                        <p id="recFilmNote" class="text-xs text-zinc-400 leading-relaxed"></p>
+                    </div>
+                    <div class="pt-1">
+                        <button type="button" id="shuffleFilmBtn" class="px-3 py-1.5 rounded-lg border border-white/15 bg-zinc-900 hover:bg-zinc-800 text-[11px] font-mono text-amber-200/90 cursor-pointer transition">
+                            換一部電影
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 02: 引導式日記表單 -->
+        <section class="surface-panel rounded-2xl p-6 md:p-8 space-y-7">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-4">
+                <div>
+                    <div class="text-[10px] font-mono tracking-[0.22em] text-zinc-500">02 · GUIDED ENTRY</div>
+                    <h2 class="font-serif-tc text-lg font-semibold text-zinc-100 mt-0.5">今天的日記內頁</h2>
+                </div>
+                <span id="todayLabel" class="text-xs font-mono text-zinc-400">2026.12.21</span>
+            </div>
+
+            <!-- 欄位 A：心裡想分享的事 -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="shareInput" class="text-sm font-medium text-zinc-200">心裡想分享的事</label>
+                    <button type="button" id="promptBtn" class="text-[11px] font-mono text-amber-200/85 hover:text-amber-100 cursor-pointer">
+                        換一個引導提問
+                    </button>
+                </div>
+                <p id="promptHint" class="text-xs text-zinc-400">今天有沒有一個很小、卻一直在你腦海裡打轉的畫面？</p>
+                <textarea id="shareInput" rows="4" maxlength="320" placeholder="隨意寫幾句就好，不用完整，也不用修飾..." class="w-full rounded-xl border border-white/10 bg-zinc-950/90 p-4 text-sm text-zinc-100 placeholder-zinc-600 leading-relaxed resize-none"></textarea>
+            </div>
+
+            <!-- 欄位 B：分享給她的一句話 -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="messageInput" class="text-sm font-medium text-zinc-200">分享給她的一句話</label>
+                    <button type="button" id="drawLineBtn" class="text-[11px] font-mono text-amber-200/85 hover:text-amber-100 cursor-pointer">
+                        抽一句小卡放進來
+                    </button>
+                </div>
+                <input id="messageInput" type="text" maxlength="100" placeholder="想對今天的自己或她說的一句話..." class="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-100 placeholder-zinc-600">
+            </div>
+
+            <!-- 欄位 C：一個小舉動 -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="gestureInput" class="text-sm font-medium text-zinc-200">一個小舉動</label>
+                    <button type="button" id="drawGestureBtn" class="text-[11px] font-mono text-amber-200/85 hover:text-amber-100 cursor-pointer">
+                        推薦一個小舉動
+                    </button>
+                </div>
+                <input id="gestureInput" type="text" maxlength="80" placeholder="例如：睡前把手機放遠一點，替自己倒杯溫水..." class="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-100 placeholder-zinc-600">
+            </div>
+
+            <!-- 選填標題與封存 -->
+            <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-white/[0.07]">
+                <input id="titleInput" type="text" maxlength="24" placeholder="這篇日記的小標題（選填，如：深夜歸途）" class="flex-grow rounded-xl border border-white/10 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-200 placeholder-zinc-600">
+                <button type="button" id="sealBtn" class="px-7 py-3 rounded-xl bg-amber-200 hover:bg-amber-100 text-zinc-950 text-sm font-medium tracking-wide shrink-0 cursor-pointer transition">
+                    封存這篇日記
+                </button>
+            </div>
+            <p id="feedbackMsg" class="text-xs font-mono text-amber-200/90 min-h-[1rem]" role="status" aria-live="polite"></p>
+        </section>
+
+        <!-- Step 03: 封存日記預覽 -->
+        <section id="previewSection" class="hidden flex flex-col items-center space-y-5">
+            <div class="flex items-center gap-2 text-xs font-mono" role="group" aria-label="匯出比例">
+                <span class="text-zinc-500">匯出比例：</span>
+                <button type="button" data-ratio="4/5" id="ratio-4-5" aria-pressed="true" class="ratio-btn px-3 py-1.5 rounded-lg border border-amber-200/60 bg-amber-200/10 text-amber-100 cursor-pointer">4:5 日記頁</button>
+                <button type="button" data-ratio="9/16" id="ratio-9-16" aria-pressed="false" class="ratio-btn px-3 py-1.5 rounded-lg border border-white/10 bg-zinc-900 text-zinc-400 cursor-pointer">9:16 限動</button>
+            </div>
+
+            <article id="diaryCard" class="w-full max-w-md aspect-[4/5] rounded-2xl border p-8 md:p-9 flex flex-col justify-between shadow-2xl diary-theme-joy">
+                <!-- 頁首 -->
+                <div class="space-y-2 border-b border-current/15 pb-4">
+                    <div class="flex items-center justify-between text-[11px] font-mono tracking-[0.18em] opacity-75">
+                        <span id="cardMood">01 · 喜</span>
+                        <span id="cardDate">2026.12.21</span>
+                    </div>
+                    <h3 id="cardTitle" class="font-serif-tc text-xl font-semibold tracking-wide">未命名日記</h3>
+                </div>
+
+                <!-- 內容區 -->
+                <div class="space-y-4 my-auto py-4">
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-mono tracking-[0.22em] opacity-60">THOUGHTS · 想分享的事</div>
+                        <p id="cardShare" class="font-serif-tc text-sm md:text-[15px] leading-[1.8] whitespace-pre-wrap"></p>
+                    </div>
+
+                    <div class="border-l-2 border-current/35 pl-4 space-y-1">
+                        <div class="text-[10px] font-mono tracking-[0.22em] opacity-60">FOR HER · 給她的一句話</div>
+                        <p id="cardMessage" class="font-serif-tc text-base font-medium leading-relaxed"></p>
+                    </div>
+
+                    <div class="rounded-xl bg-black/20 border border-current/10 px-4 py-3 space-y-1">
+                        <div class="text-[10px] font-mono tracking-[0.22em] opacity-60">A SMALL GESTURE · 小舉動</div>
+                        <p id="cardGesture" class="text-xs md:text-sm leading-relaxed opacity-90"></p>
+                    </div>
+
+                    <div class="pt-1 text-[11px] font-mono opacity-75 space-y-0.5">
+                        <div id="cardPickSong" class="truncate">SONG · ——</div>
+                        <div id="cardPickFilm" class="truncate">FILM · ——</div>
+                    </div>
+                </div>
+
+                <!-- 頁尾 -->
+                <div class="flex items-center justify-between text-[10px] font-mono tracking-[0.18em] opacity-60 border-t border-current/15 pt-3.5">
+                    <span>SEALED DIARY</span>
+                    <span id="cardScore">SCORE · 喜和弦</span>
+                </div>
+            </article>
+
+            <div id="cardActions" class="flex flex-wrap items-center justify-center gap-3">
+                <button type="button" id="copyDiaryBtn" class="px-4 py-2.5 rounded-xl border border-white/15 bg-zinc-900 hover:bg-zinc-800 text-xs font-mono text-zinc-200 cursor-pointer transition">
+                    複製日記文字
+                </button>
+                <button type="button" id="exportPngBtn" class="px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium font-mono cursor-pointer transition">
+                    下載日記 PNG
+                </button>
+            </div>
+        </section>
+
+        <!-- 本地封存盒 -->
+        <section class="surface-panel rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
+                <div>
+                    <div class="text-[10px] font-mono tracking-[0.22em] text-zinc-500">LOCAL ARCHIVE</div>
+                    <h2 class="text-sm font-medium tracking-wide text-zinc-200 mt-0.5">已封存的日記（最近 12 篇）</h2>
+                </div>
+                <button type="button" id="clearBoxBtn" class="text-xs font-mono text-zinc-500 hover:text-rose-300 cursor-pointer transition">清空封存盒</button>
+            </div>
+            <div id="filterBar" class="flex flex-wrap gap-2 text-[11px] font-mono" role="group" aria-label="篩選日記情緒"></div>
+            <div id="archiveList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </section>
+
+    </main>
+
+    <footer class="relative z-10 border-t border-white/[0.06] py-6 text-center text-[11px] font-mono tracking-[0.18em] text-zinc-600">
+        MOOD DIARY · KEEP IT QUIET, KEEP IT REAL
+    </footer>
+
+    <script>
+        const STORAGE_KEY = 'mood_diary_entries_v3';
+
+        const MOODS = {
+            joy: {
+                code: '01', label: '喜', themeClass: 'diary-theme-joy',
+                synthLabel: '喜 · 暖陽大調', color: '217, 179, 108',
+                speed: 2050, wave: 'sine', cutoff: 3100,
+                chords: [[261.63, 329.63, 392.00], [329.63, 392.00, 493.88], [220.00, 261.63, 329.63], [196.00, 246.94, 392.00]],
+                prompts: [
+                    '今天有哪一個瞬間，讓你覺得「這樣剛剛好」？',
+                    '如果把今天的開心留給未來的自己，你會想記下什麼細節？'
+                ],
+                lines: [
+                    '今天有被某件小事輕輕接住，這樣就夠了。',
+                    '不用把快樂放大成成就，能笑出聲已經很棒。',
+                    '把這份光存起來，留給改天想偷懶的時候。'
+                ],
+                gestures: [
+                    '傳一首最近喜歡的歌給她，不用附太多解釋。',
+                    '買一個小點心，認真坐在原地吃完它。',
+                    '拍下今天覺得順眼的光線或角落。'
+                ],
+                songs: [
+                    { title: '魏如萱《Have A Nice Day》', note: '輕快不膩的日常節奏，像剛曬過太陽的被單。' },
+                    { title: '落日飛車《My Jinji》', note: '微甜鬆軟的復古律動，適合把好心情拉長。' },
+                    { title: '盧廣仲《幾分之幾》', note: '溫熱直接的吉他聲線，謝謝那些剛好出現的人。' },
+                    { title: 'Corinne Bailey Rae《Put Your Records On》', note: '像週末早晨推開窗戶，微風吹進房間的鬆弛感。' },
+                    { title: '告五人《披星戴月的想你》', note: '帶著微光往前走的旋律，適合夜色剛亮起來的時候。' },
+                    { title: 'Jason Mraz《I’m Yours》', note: '零負擔的輕快撥弦，連走路都會不自覺變輕。' }
+                ],
+                films: [
+                    { title: '《白日夢冒險王》', note: '把平凡生活走成一場小小遠行，看完會想出門吹風。' },
+                    { title: '《海街日記》', note: '四季與餐桌的溫柔細節，讓快樂變得很安靜。' },
+                    { title: '《曼哈頓戀習曲》', note: '戴上耳機走進城市，整條街都變成配樂現場。' },
+                    { title: '《艾蜜莉的異想世界》', note: '用一點古靈精怪替日常加上濾鏡，連小事都發光。' },
+                    { title: '《樂來越愛你》', note: '高飽和色彩與爵士舞步，把心動與夢想拍得像一場夢。' },
+                    { title: '《幸福綠皮書》', note: '一路向南的公路旅行，在笑聲與音樂裡看見善意。' }
+                ]
+            },
+            anger: {
+                code: '02', label: '怒', themeClass: 'diary-theme-anger',
+                synthLabel: '怒 · 低頻釋放', color: '201, 106, 118',
+                speed: 1800, wave: 'triangle', cutoff: 680,
+                chords: [[110.00, 164.81, 220.00], [123.47, 185.00, 246.94], [98.00, 146.83, 196.00], [110.00, 164.81, 220.00]],
+                prompts: [
+                    '是什麼事情越過了你的界線，讓你覺得不舒服？',
+                    '如果現在不需要假裝冷靜，你最想說出的實話是什麼？'
+                ],
+                lines: [
+                    '生氣代表你在乎界線，不需要立刻假裝沒事。',
+                    '先退一步，不用在氣頭上替任何人做決定。',
+                    '這股火氣會燒完，但你的底線要留著。'
+                ],
+                gestures: [
+                    '離開螢幕三分鐘，慢慢放下肩膀。',
+                    '先喝半杯水，把原本想立刻回傳的訊息留到明天。',
+                    '出門走一小圈，讓風替你散掉悶氣。'
+                ],
+                songs: [
+                    { title: '草東沒有派對《爛泥》', note: '把說不出口的憋屈交給鼓點，聽完再重新呼吸。' },
+                    { title: '滅火器《長途夜車》', note: '直球又有力量的聲線，適合把煩躁甩在身後。' },
+                    { title: 'Florence + The Machine《Dog Days Are Over》', note: '從壓抑一路推到釋放，適合邊走快步邊聽。' },
+                    { title: '張懸《艷火》', note: '帶著倔強與清醒的搖滾張力，守住自己的溫度。' },
+                    { title: 'Linkin Park《Numb》', note: '經典厚實的音牆，替你把心裡的委屈吼出來。' },
+                    { title: '鄭宜農《千千萬萬》', note: '在混亂裡依然站穩腳步，把力氣留給真正重要的人。' }
+                ],
+                films: [
+                    { title: '《進擊的鼓手》', note: '極致緊繃與爆發，陪你把胸口那股火氣釋放出來。' },
+                    { title: '《婚姻故事》', note: '看見人在衝突裡如何守住自己，也理解委屈從哪裡來。' },
+                    { title: '《大佛普拉斯》', note: '用黑色幽默拉開距離，不把別人的荒謬背在自己身上。' },
+                    { title: '《意外》', note: '不討好、不妥協的硬派敘事，承認憤怒也是真實的情感。' },
+                    { title: '《寄生上流》', note: '精準鋒利的階級寓言，把日常裡的壓抑拍得淋漓盡致。' },
+                    { title: '《陽光普照》', note: '風暴過後才會明白，有些情緒需要時間慢慢長出出口。' }
+                ]
+            },
+            sorrow: {
+                code: '03', label: '哀', themeClass: 'diary-theme-sorrow',
+                synthLabel: '哀 · 緩慢琶音', color: '132, 154, 198',
+                speed: 2650, wave: 'sine', cutoff: 1850,
+                chords: [[220.00, 261.63, 329.63], [174.61, 220.00, 261.63], [130.81, 164.81, 196.00], [164.81, 196.00, 246.94]],
+                prompts: [
+                    '今天心裡有點重的地方，是因為什麼呢？',
+                    '不需要找出解決辦法，你只想被聽見哪一句話？'
+                ],
+                lines: [
+                    '難過不是退步，只是心在替你消化重量。',
+                    '今天不用堅強得很完整，脆弱也有位置。',
+                    '天黑的時候，安靜本身就是一種保護色。'
+                ],
+                gestures: [
+                    '替自己倒一杯溫熱的飲料，雙手捧一下。',
+                    '找一首熟悉的歌，關燈安靜聽完。',
+                    '傳一句簡短的「今天有點累」給讓你安心的人。'
+                ],
+                songs: [
+                    { title: '陳奕迅《好久不見》', note: '低沉克制的鋼琴與人聲，不催你振作，只是陪著。' },
+                    { title: 'Sufjan Stevens《Mystery of Love》', note: '像深夜窗邊的微風，把想念輕輕放進旋律裡。' },
+                    { title: '安溥《最好的時光》', note: '緩慢而真誠的敘事感，適合在安靜房間裡循環。' },
+                    { title: '林宥嘉《浪費》', note: '安靜卻有後勁的抒情線條，替說不出口的遺憾留位子。' },
+                    { title: 'Billie Eilish《What Was I Made For?》', note: '極簡氣音與鋼琴，適合一個人安靜消化眼淚。' },
+                    { title: '孫燕姿《天黑黑》', note: '回到最單純的鋼琴伴奏，允許自己偶爾想家或想哭。' }
+                ],
+                films: [
+                    { title: '《海邊的曼徹斯特》', note: '承認有些傷痛不會立刻痊癒，本身就是一種誠實。' },
+                    { title: '《雲端情人》', note: '在孤單與親密之間，溫柔地照見每個人都需要被理解。' },
+                    { title: '《花束般的戀愛》', note: '記住那些曾經同頻的瞬間，好好說再見也算圓滿。' },
+                    { title: '《以你的名字呼喚我》', note: '夏末陽光與爐火前的長鏡頭，把心痛拍得既誠實又溫柔。' },
+                    { title: '《東京物語》', note: '平靜日常裡流動的淡淡失落，讓人學會溫柔看待時間。' },
+                    { title: '《藍色大門》', note: '青春裡說不出口的心事，留在夏天的風與單車聲裡。' }
+                ]
+            },
+            delight: {
+                code: '04', label: '樂', themeClass: 'diary-theme-delight',
+                synthLabel: '樂 · 爵士鬆綁', color: '108, 176, 154',
+                speed: 2350, wave: 'triangle', cutoff: 2350,
+                chords: [[146.83, 174.61, 220.00], [196.00, 246.94, 293.66], [220.00, 261.63, 329.63], [174.61, 220.00, 261.63]],
+                prompts: [
+                    '今天哪一刻讓你感覺「終於可以鬆一口氣」？',
+                    '如果今晚沒有待辦清單，你最想做什麼小事？'
+                ],
+                lines: [
+                    '鬆開肩膀吧，這局不需要滿分也能過關。',
+                    '慢慢來，節奏一直在你手裡。',
+                    '去做一件沒有目的、但會讓你開心的事。'
+                ],
+                gestures: [
+                    '回程刻意走一條平常沒走過的小路。',
+                    '給自己留十五分鐘完全不滑手機的空白。',
+                    '放一首輕快的歌，跟著節奏整理桌面。'
+                ],
+                songs: [
+                    { title: '9m88《九頭身日奈》', note: '帶點爵士搖擺的自在感，聽了會想跟著點頭。' },
+                    { title: 'Norah Jones《Don’t Know Why》', note: '像午後咖啡館裡剛好灑進桌角的陽光，零壓力。' },
+                    { title: '宇宙人《一起去跑步》', note: '爽朗直接的節拍，把腦袋裡的雜訊一次清空。' },
+                    { title: 'LANY《ILYSB》Stripped版', note: '輕盈乾淨的合成器與節奏，適合傍晚散步吹風。' },
+                    { title: '方大同《愛愛愛》', note: '絲滑的 R&B 律動，讓整個人瞬間鬆開肩膀。' },
+                    { title: 'Bruno Major《Easily》', note: '微醺慵懶的吉他小品，適合泡杯茶慢慢聽。' }
+                ],
+                films: [
+                    { title: '《五星主廚快餐車》', note: '放下包袱重新出發，音樂與食物都讓人心情大好。' },
+                    { title: '《愛在黎明破曉時》', note: '沒有目的地的漫步與聊天，最能找回呼吸的節奏。' },
+                    { title: '《高年級實習生》', note: '從容又溫暖的相處節奏，讓人覺得生活其實很可愛。' },
+                    { title: '《布達佩斯大飯店》', note: '對稱構圖與輕快配樂，像打開一盒精緻的甜點禮盒。' },
+                    { title: '《搖擺女孩》', note: '從零開始湊成爵士樂團的熱血與笨拙，純粹又好笑。' },
+                    { title: '《托斯卡尼豔陽下》', note: '給生活一個轉彎的機會，在陽光與老房子裡重新呼吸。' }
+                ]
+            },
+            anxious: {
+                code: '05', label: '焦慮', themeClass: 'diary-theme-anxious',
+                synthLabel: '焦慮 · 漂浮落地', color: '164, 141, 204',
+                speed: 2850, wave: 'sine', cutoff: 1450,
+                chords: [[196.00, 233.08, 293.66], [174.61, 220.00, 261.63], [207.65, 261.63, 311.13], [164.81, 196.00, 246.94]],
+                prompts: [
+                    '此刻腦袋裡開著最多分頁的事，是哪一件？',
+                    '如果明天只要先完成一件事，你希望是哪一個？'
+                ],
+                lines: [
+                    '你不需要現在就想出所有答案。',
+                    '不是每一個擔心，都會真的發生。',
+                    '把注意力帶回呼吸，現在的你是安全的。'
+                ],
+                gestures: [
+                    '把腦中的待辦寫下來，只圈出今天最重要的一件。',
+                    '慢吸四秒、慢吐六秒，重複五次。',
+                    '把手機翻面放遠十分鐘，專心喝一杯水。'
+                ],
+                songs: [
+                    { title: '坂本龍一《Merry Christmas Mr. Lawrence》', note: '規律而通透的鋼琴音符，幫過快的思緒慢慢降速。' },
+                    { title: 'Bon Iver《Holocene》', note: '層次開闊卻不壓迫，把焦慮拉高到更遠的視角。' },
+                    { title: 'Nils Frahm《Says》', note: '漸進穩定重複的合成器脈動，像陪你對齊呼吸。' },
+                    { title: '田馥甄《日常》', note: '把「怕來不及」的緊繃，溫柔地拉回今天的小事。' },
+                    { title: 'Max Richter《On the Nature of Daylight》', note: '緩慢綿長的弦樂，讓腦袋裡吵雜的分頁一格格關上。' },
+                    { title: '盧廣仲《大人中》', note: '承認自己還在摸索也沒關係，一步一步走就好。' }
+                ],
+                films: [
+                    { title: '《靈魂急轉彎》', note: '提醒我們活著不是為了湊齊成就，而是感受當下。' },
+                    { title: '《真愛每一天》', note: '把注意力從「怕出錯」拉回「好好過完這一天」。' },
+                    { title: '《我的完美日常》', note: '把每天重複的小事過成儀式，心就會跟著安靜。' },
+                    { title: '《腦筋急轉彎 2》', note: '看見「阿焦」其實只是想保護你，學會跟它和平共處。' },
+                    { title: '《派特森》', note: '公車司機寫詩的七天日常，證明平靜本身就很有力量。' },
+                    { title: '《海鷗食堂》', note: '在北歐慢步調裡煮咖啡、捏飯糰，焦慮會不自覺融化。' }
+                ]
+            },
+            tired: {
+                code: '06', label: '疲憊', themeClass: 'diary-theme-tired',
+                synthLabel: '疲憊 · 柔軟低音', color: '168, 158, 138',
+                speed: 3100, wave: 'triangle', cutoff: 1100,
+                chords: [[130.81, 164.81, 196.00], [146.83, 174.61, 220.00], [110.00, 146.83, 174.61], [130.81, 155.56, 196.00]],
+                prompts: [
+                    '今天讓你最耗電的地方是什麼？',
+                    '這一天走到這裡，你想怎麼謝謝撐過來的自己？'
+                ],
+                lines: [
+                    '今天的進度就到這裡，也已經很不容易。',
+                    '你不是懶惰，只是需要好好充電。',
+                    '休息不是獎勵，是你本來就有的需要。'
+                ],
+                gestures: [
+                    '今晚把一件非必要的事延到明天。',
+                    '洗個熱水澡，比平常提早二十分鐘躺上床。',
+                    '閉上眼睛安靜五分鐘，不看任何訊息。'
+                ],
+                songs: [
+                    { title: '萬芳《夜照亮了夜》', note: '溫柔低沉的聲線，像睡前替你把燈調暗一點。' },
+                    { title: 'Cigarettes After Sex《Sunsetz》', note: '霧面柔軟的吉他聲響，不用花力氣就能靠著。' },
+                    { title: '久石讓《Summer》鋼琴獨奏', note: '純粹乾淨的旋律，適合閉上眼睛放空五分鐘。' },
+                    { title: '魏如萱《晚安晚安》', note: '像睡前的一句輕聲道別，把今天的辛苦都交給夜色。' },
+                    { title: 'Debussy《Clair de Lune（月光）》', note: '輕柔起伏的古典鋼琴，最適合關燈後讓大腦關機。' },
+                    { title: 'Iron & Wine《Flightless Bird, American Mouth》', note: '像蓋上一條厚實的毛毯，安安靜靜休息就好。' }
+                ],
+                films: [
+                    { title: '《小森林：夏秋篇》', note: '沒有大起大落的劇情，只有做飯、流汗與好好休息。' },
+                    { title: '《深夜食堂》電影版', note: '一碗熱湯與幾句家常話，把耗盡的電量慢慢補回來。' },
+                    { title: '《龍貓》', note: '回到不需要解釋太多的單純世界，安心睡個午覺。' },
+                    { title: '《Kiki 魔女宅急便》', note: '飛不起來的時候就停下來畫畫、睡覺，靈感會自己回來。' },
+                    { title: '《南極料理人》', note: '在冰天雪地裡認真吃每一頓飯，療癒又不用動腦。' },
+                    { title: '《幸福麵包》', note: '北海道湖畔的小咖啡館，看完像喝了一杯溫熱牛奶。' }
+                ]
+            }
+        };
+
+        let currentMood = 'joy';
+        let currentRatio = '4/5';
+        let archiveFilter = 'all';
+        let promptIdx = 0;
+        let lineIdx = 0;
+        let gestureIdx = 0;
+        let songQueues = {};
+        let filmQueues = {};
+        let currentSong = null;
+        let currentFilm = null;
+        let audioCtx = null;
+        let masterGain = null;
+        let isPlaying = false;
+        let loopTimer = null;
+        let chordIdx = 0;
+
+        function setFeedback(msg) {
+            document.getElementById('feedbackMsg').textContent = msg;
+        }
+
+        function formatToday() {
+            const d = new Date();
+            return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function drawNextSong(moodKey) {
+            const list = MOODS[moodKey].songs;
+            if (!songQueues[moodKey] || songQueues[moodKey].length === 0) {
+                songQueues[moodKey] = shuffle(list);
+            }
+            currentSong = songQueues[moodKey].pop();
+            const count = list.length - songQueues[moodKey].length;
+            document.getElementById('recSongTitle').textContent = currentSong.title;
+            document.getElementById('recSongNote').textContent = currentSong.note;
+            document.getElementById('songProgress').textContent = `${count}/${list.length}`;
+        }
+
+        function drawNextFilm(moodKey) {
+            const list = MOODS[moodKey].films;
+            if (!filmQueues[moodKey] || filmQueues[moodKey].length === 0) {
+                filmQueues[moodKey] = shuffle(list);
+            }
+            currentFilm = filmQueues[moodKey].pop();
+            const count = list.length - filmQueues[moodKey].length;
+            document.getElementById('recFilmTitle').textContent = currentFilm.title;
+            document.getElementById('recFilmNote').textContent = currentFilm.note;
+            document.getElementById('filmProgress').textContent = `${count}/${list.length}`;
+        }
+
+        // Canvas 背景粒子
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        const resizeCanvas = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const particles = Array.from({ length: 42 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.6 + 0.5,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3,
+            a: Math.random() * 0.4 + 0.1
+        }));
+
+        (function tickCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const color = MOODS[currentMood].color;
+            const speedScale = currentMood === 'anger' ? 1.6 : currentMood === 'sorrow' ? 0.65 : 1;
+            particles.forEach(p => {
+                p.x += p.vx * speedScale;
+                p.y += p.vy * speedScale;
+                if (p.x < 0) p.x = canvas.width;
+                if (p.x > canvas.width) p.x = 0;
+                if (p.y < 0) p.y = canvas.height;
+                if (p.y > canvas.height) p.y = 0;
+                ctx.fillStyle = `rgba(${color}, ${p.a})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            requestAnimationFrame(tickCanvas);
+        })();
+
+        // Web Audio 氛圍
+        function ensureAudio() {
+            if (audioCtx) return;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) throw new Error('AudioContext unsupported');
+            audioCtx = new AudioCtx();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(parseFloat(document.getElementById('volumeSlider').value || '0.5'), audioCtx.currentTime);
+            masterGain.connect(audioCtx.destination);
+        }
+
+        function updateAudioUI() {
+            const dot = document.getElementById('audioDot');
+            const btn = document.getElementById('toggleAudioBtn');
+            btn.setAttribute('aria-pressed', String(isPlaying));
+            if (isPlaying) {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+                btn.textContent = '暫停氛圍';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-zinc-600';
+                btn.textContent = '播放氛圍';
+            }
+        }
+
+        function playChord() {
+            if (!audioCtx || !masterGain || !isPlaying) return;
+            const cfg = MOODS[currentMood];
+            const chord = cfg.chords[chordIdx % cfg.chords.length];
+            chordIdx += 1;
+
+            chord.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+                osc.type = cfg.wave;
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(cfg.cutoff, audioCtx.currentTime);
+
+                const t0 = audioCtx.currentTime + i * 0.09;
+                const peak = currentMood === 'anger' ? 0.05 : 0.075;
+                osc.frequency.setValueAtTime(freq, t0);
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.linearRampToValueAtTime(peak, t0 + 0.25);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.15);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(masterGain);
+                osc.start(t0);
+                osc.stop(t0 + 2.3);
+            });
+        }
+
+        function startAudioLoop() {
+            stopAudioLoop();
+            if (audioCtx && masterGain) {
+                const vol = parseFloat(document.getElementById('volumeSlider').value || '0.5');
+                masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                masterGain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.08);
+            }
+            chordIdx = 0;
+            playChord();
+            loopTimer = setInterval(playChord, MOODS[currentMood].speed);
+        }
+
+        function stopAudioLoop() {
+            if (loopTimer) {
+                clearInterval(loopTimer);
+                loopTimer = null;
+            }
+            if (audioCtx && masterGain) {
+                masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
+            }
+        }
+
+        function toggleAudio() {
+            try {
+                ensureAudio();
+                if (isPlaying) {
+                    stopAudioLoop();
+                    isPlaying = false;
+                } else {
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    isPlaying = true;
+                    startAudioLoop();
+                }
+                updateAudioUI();
+            } catch {
+                setFeedback('此瀏覽器不支援 Web Audio 氛圍播放。');
+            }
+        }
+
+        function selectMood(moodKey, { restartAudio = true } = {}) {
+            if (!MOODS[moodKey]) return;
+            currentMood = moodKey;
+            document.querySelectorAll('.mood-btn').forEach(btn => {
+                btn.classList.remove('active-mood');
+                btn.setAttribute('aria-pressed', 'false');
+            });
+            const active = document.getElementById(`mood-${moodKey}`);
+            if (active) {
+                active.classList.add('active-mood');
+                active.setAttribute('aria-pressed', 'true');
+            }
+            document.getElementById('moodSynthLabel').textContent = MOODS[moodKey].synthLabel;
+            document.getElementById('promptHint').textContent = MOODS[moodKey].prompts[0];
+            promptIdx = 0;
+            drawNextSong(moodKey);
+            drawNextFilm(moodKey);
+            if (isPlaying && restartAudio) startAudioLoop();
+        }
+
+        function setRatio(ratio) {
+            currentRatio = ratio;
+            document.querySelectorAll('.ratio-btn').forEach(btn => {
+                const active = btn.dataset.ratio === ratio;
+                btn.setAttribute('aria-pressed', String(active));
+                btn.className = active
+                    ? 'ratio-btn px-3 py-1.5 rounded-lg border border-amber-200/60 bg-amber-200/10 text-amber-100 cursor-pointer'
+                    : 'ratio-btn px-3 py-1.5 rounded-lg border border-white/10 bg-zinc-900 text-zinc-400 cursor-pointer';
+            });
+            const card = document.getElementById('diaryCard');
+            card.classList.remove('max-w-md', 'max-w-sm', 'aspect-[4/5]', 'aspect-[9/16]');
+            card.classList.add(ratio === '9/16' ? 'max-w-sm' : 'max-w-md', ratio === '9/16' ? 'aspect-[9/16]' : 'aspect-[4/5]');
+        }
+
+        function readBox() {
+            try {
+                const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                return Array.isArray(data) ? data : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function writeBox(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch {
+                setFeedback('無法寫入 localStorage，仍可預覽與下載 PNG。');
+            }
+        }
+
+        function renderCard(entry) {
+            const cfg = MOODS[entry.mood] || MOODS.joy;
+            const card = document.getElementById('diaryCard');
+            const ratioClasses = currentRatio === '9/16' ? 'max-w-sm aspect-[9/16]' : 'max-w-md aspect-[4/5]';
+            card.className = `w-full ${ratioClasses} rounded-2xl border p-8 md:p-9 flex flex-col justify-between shadow-2xl ${cfg.themeClass}`;
+            document.getElementById('cardMood').textContent = `${cfg.code} · ${cfg.label}`;
+            document.getElementById('cardDate').textContent = entry.date;
+            document.getElementById('cardTitle').textContent = entry.title || `${cfg.label}的紀錄`;
+            document.getElementById('cardShare').textContent = entry.share;
+            document.getElementById('cardMessage').textContent = entry.message;
+            document.getElementById('cardGesture').textContent = entry.gesture;
+            document.getElementById('cardPickSong').textContent = `SONG · ${entry.song || cfg.songs[0].title}`;
+            document.getElementById('cardPickFilm').textContent = `FILM · ${entry.film || cfg.films[0].title}`;
+            document.getElementById('cardScore').textContent = `SCORE · ${cfg.label}和弦`;
+            document.getElementById('previewSection').classList.remove('hidden');
+        }
+
+        function renderFilterBar() {
+            const bar = document.getElementById('filterBar');
+            bar.innerHTML = '';
+            const items = [{ key: 'all', label: '全部' }, ...Object.entries(MOODS).map(([key, cfg]) => ({ key, label: cfg.label }))];
+            items.forEach(({ key, label }) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = archiveFilter === key;
+                btn.setAttribute('aria-pressed', String(active));
+                btn.className = active
+                    ? 'px-3 py-1 rounded-full border border-amber-200/60 bg-amber-200/10 text-amber-100 cursor-pointer'
+                    : 'px-3 py-1 rounded-full border border-white/10 bg-zinc-950 text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                btn.textContent = label;
+                btn.addEventListener('click', () => {
+                    archiveFilter = key;
+                    renderFilterBar();
+                    renderBox();
+                });
+                bar.appendChild(btn);
+            });
+        }
+
+        function renderBox() {
+            const container = document.getElementById('archiveList');
+            const allItems = readBox();
+            const filtered = archiveFilter === 'all' ? allItems : allItems.filter(e => e.mood === archiveFilter);
+            container.innerHTML = '';
+            if (!filtered.length) {
+                container.innerHTML = `<div class="text-xs text-zinc-600 col-span-full">${allItems.length ? '這個情緒分類暫無日記。' : '封存盒尚無日記，封存第一篇後會顯示於此。'}</div>`;
+                return;
+            }
+            filtered.forEach(entry => {
+                const globalIndex = allItems.indexOf(entry);
+                const cfg = MOODS[entry.mood] || MOODS.joy;
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'relative p-4 rounded-xl border border-white/[0.08] bg-zinc-950/75 hover:border-amber-200/45 transition space-y-2';
+
+                const openBtn = document.createElement('button');
+                openBtn.type = 'button';
+                openBtn.className = 'w-full text-left space-y-1.5 cursor-pointer';
+
+                const meta = document.createElement('div');
+                meta.className = 'flex items-center justify-between text-[11px] font-mono text-zinc-400 pr-10';
+                const moodLabel = document.createElement('span');
+                moodLabel.textContent = `${cfg.code} · ${cfg.label}`;
+                const dateLabel = document.createElement('span');
+                dateLabel.textContent = entry.date;
+                meta.append(moodLabel, dateLabel);
+
+                const titleEl = document.createElement('div');
+                titleEl.className = 'font-serif-tc text-sm font-semibold text-zinc-100 truncate';
+                titleEl.textContent = entry.title || `${cfg.label}的紀錄`;
+
+                const shareEl = document.createElement('div');
+                shareEl.className = 'text-xs text-zinc-400 line-clamp-2 leading-relaxed';
+                shareEl.textContent = entry.share;
+
+                openBtn.append(meta, titleEl, shareEl);
+                openBtn.addEventListener('click', () => {
+                    selectMood(entry.mood, { restartAudio: true });
+                    renderCard(entry);
+                    setFeedback(`已打開 ${entry.date} 封存的日記。`);
+                    document.getElementById('previewSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.setAttribute('aria-label', `刪除 ${entry.date} 日記`);
+                delBtn.className = 'absolute top-3 right-3 text-[11px] font-mono text-zinc-600 hover:text-rose-300 cursor-pointer';
+                delBtn.textContent = '刪除';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    writeBox(readBox().filter((_, idx) => idx !== globalIndex));
+                    renderBox();
+                    setFeedback('已刪除該篇日記。');
+                });
+
+                wrapper.append(openBtn, delBtn);
+                container.appendChild(wrapper);
+            });
+        }
+
+        function sealDiary() {
+            const share = document.getElementById('shareInput').value.trim();
+            const message = document.getElementById('messageInput').value.trim() || MOODS[currentMood].lines[0];
+            const gesture = document.getElementById('gestureInput').value.trim() || MOODS[currentMood].gestures[0];
+            const title = document.getElementById('titleInput').value.trim() || `${MOODS[currentMood].label}的紀錄`;
+
+            if (!share) {
+                setFeedback('先寫一兩句「心裡想分享的事」再封存喔。');
+                document.getElementById('shareInput').focus();
+                return;
+            }
+
+            const entry = {
+                mood: currentMood,
+                title,
+                share,
+                message,
+                gesture,
+                song: currentSong ? currentSong.title : MOODS[currentMood].songs[0].title,
+                film: currentFilm ? currentFilm.title : MOODS[currentMood].films[0].title,
+                date: formatToday()
+            };
+            writeBox([entry, ...readBox()].slice(0, 12));
+            renderBox();
+            renderCard(entry);
+            setFeedback('這篇日記已經封存好了。');
+            document.getElementById('previewSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function copyDiary() {
+            const title = document.getElementById('cardTitle').textContent.trim();
+            const date = document.getElementById('cardDate').textContent.trim();
+            const mood = document.getElementById('cardMood').textContent.trim();
+            const share = document.getElementById('cardShare').textContent.trim();
+            const msg = document.getElementById('cardMessage').textContent.trim();
+            const gesture = document.getElementById('cardGesture').textContent.trim();
+            const song = document.getElementById('cardPickSong').textContent.trim();
+            const film = document.getElementById('cardPickFilm').textContent.trim();
+            const text = `${date}｜${mood}\n《${title}》\n\n想分享的事：\n${share}\n\n給她的一句話：\n「${msg}」\n\n一個小舉動：\n${gesture}\n\n${song}\n${film}`;
+            try {
+                await navigator.clipboard.writeText(text);
+                setFeedback('已複製整篇日記文字。');
+            } catch {
+                setFeedback('無法自動複製，請手動選取文字。');
+            }
+        }
+
+        function measureWrappedLines(ctx, text, maxWidth) {
+            let line = '';
+            let lines = 0;
+            for (const char of text) {
+                if (char === '\n') {
+                    lines += 1;
+                    line = '';
+                    continue;
+                }
+                const testLine = line + char;
+                if (ctx.measureText(testLine).width > maxWidth && line !== '') {
+                    lines += 1;
+                    line = char;
+                } else {
+                    line = testLine;
+                }
+            }
+            if (line) lines += 1;
+            return Math.max(1, lines);
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            let line = '';
+            let currentY = y;
+            for (const char of text) {
+                if (char === '\n') {
+                    ctx.fillText(line, x, currentY);
+                    line = '';
+                    currentY += lineHeight;
+                    continue;
+                }
+                const testLine = line + char;
+                if (ctx.measureText(testLine).width > maxWidth && line !== '') {
+                    ctx.fillText(line, x, currentY);
+                    line = char;
+                    currentY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            if (line) {
+                ctx.fillText(line, x, currentY);
+                currentY += lineHeight;
+            }
+            return currentY;
+        }
+
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        async function exportPng() {
+            const btn = document.getElementById('exportPngBtn');
+            btn.disabled = true;
+
+            try {
+                if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+                const isStory = currentRatio === '9/16';
+                const W = 1080;
+                const H = isStory ? 1920 : 1350;
+                const pad = 88;
+                const innerW = W - pad * 2;
+
+                const off = document.createElement('canvas');
+                off.width = W;
+                off.height = H;
+                const c = off.getContext('2d');
+
+                const palettes = {
+                    joy:     { bg1: '#241e12', bg2: '#15120d', bg3: '#0d0b09', glow: 'rgba(217,179,108,0.16)', border: 'rgba(217,179,108,0.48)', text: '#f6efe0', muted: 'rgba(246,239,224,0.62)', accent: '#d9b36c' },
+                    anger:   { bg1: '#261416', bg2: '#160e10', bg3: '#0c090a', glow: 'rgba(201,106,118,0.16)', border: 'rgba(201,106,118,0.48)', text: '#f7e9eb', muted: 'rgba(247,233,235,0.62)', accent: '#c96a76' },
+                    sorrow:  { bg1: '#141b29', bg2: '#0f131d', bg3: '#090b10', glow: 'rgba(132,154,198,0.16)', border: 'rgba(132,154,198,0.48)', text: '#e8eef8', muted: 'rgba(232,238,248,0.62)', accent: '#849ac6' },
+                    delight: { bg1: '#12211d', bg2: '#0d1513', bg3: '#080d0c', glow: 'rgba(108,176,154,0.16)', border: 'rgba(108,176,154,0.48)', text: '#e6f3ee', muted: 'rgba(230,243,238,0.62)', accent: '#6cb09a' },
+                    anxious: { bg1: '#1d1729', bg2: '#110e18', bg3: '#0a090f', glow: 'rgba(164,141,204,0.16)', border: 'rgba(164,141,204,0.48)', text: '#efeaf8', muted: 'rgba(239,234,248,0.62)', accent: '#a48dcc' },
+                    tired:   { bg1: '#1f1d18', bg2: '#13120e', bg3: '#0b0a09', glow: 'rgba(168,158,138,0.14)', border: 'rgba(168,158,138,0.42)', text: '#f0ece3', muted: 'rgba(240,236,227,0.62)', accent: '#a89e8a' }
+                };
+                const pal = palettes[currentMood] || palettes.joy;
+
+                // 背景漸層與柔光
+                const grad = c.createLinearGradient(0, 0, W, H);
+                grad.addColorStop(0, pal.bg1);
+                grad.addColorStop(0.58, pal.bg2);
+                grad.addColorStop(1, pal.bg3);
+                c.fillStyle = grad;
+                c.fillRect(0, 0, W, H);
+
+                const radial = c.createRadialGradient(W * 0.25, H * 0.16, 40, W * 0.25, H * 0.16, W * 0.85);
+                radial.addColorStop(0, pal.glow);
+                radial.addColorStop(1, 'rgba(0,0,0,0)');
+                c.fillStyle = radial;
+                c.fillRect(0, 0, W, H);
+
+                // 外框細線
+                drawRoundedRect(c, 36, 36, W - 72, H - 72, 28);
+                c.strokeStyle = pal.border;
+                c.lineWidth = 2;
+                c.stroke();
+
+                const moodText = document.getElementById('cardMood').textContent.trim();
+                const dateText = document.getElementById('cardDate').textContent.trim();
+                const titleText = document.getElementById('cardTitle').textContent.trim();
+                const shareText = document.getElementById('cardShare').textContent.trim();
+                const messageText = document.getElementById('cardMessage').textContent.trim();
+                const gestureText = document.getElementById('cardGesture').textContent.trim();
+                const songText = document.getElementById('cardPickSong').textContent.trim();
+                const filmText = document.getElementById('cardPickFilm').textContent.trim();
+                const scoreText = document.getElementById('cardScore').textContent.trim();
+
+                // 頁首：情緒 & 日期
+                let y = isStory ? 150 : 128;
+                c.fillStyle = pal.muted;
+                c.font = '500 24px "Orbitron", "Noto Sans TC", sans-serif';
+                c.textAlign = 'left';
+                c.fillText(moodText, pad, y);
+                c.textAlign = 'right';
+                c.fillText(dateText, W - pad, y);
+
+                // 標題
+                y += 68;
+                c.textAlign = 'left';
+                c.fillStyle = pal.text;
+                c.font = '600 46px "Noto Serif TC", serif';
+                y = wrapCanvasText(c, titleText, pad, y, innerW, 60);
+
+                // 分隔線
+                y += 16;
+                c.strokeStyle = pal.border;
+                c.lineWidth = 1.5;
+                c.beginPath();
+                c.moveTo(pad, y);
+                c.lineTo(W - pad, y);
+                c.stroke();
+
+                // 想分享的事
+                y += isStory ? 96 : 68;
+                c.fillStyle = pal.muted;
+                c.font = '500 20px "Noto Sans TC", sans-serif';
+                c.fillText('THOUGHTS · 想分享的事', pad, y);
+
+                y += 50;
+                c.fillStyle = pal.text;
+                c.font = '400 32px "Noto Serif TC", serif';
+                y = wrapCanvasText(c, shareText, pad, y, innerW, 56);
+
+                // 給她的一句話（左側引用線）
+                y += isStory ? 84 : 58;
+                const quoteStartY = y;
+                c.fillStyle = pal.muted;
+                c.font = '500 20px "Noto Sans TC", sans-serif';
+                c.fillText('FOR HER · 給她的一句話', pad + 32, y);
+
+                y += 48;
+                c.fillStyle = pal.text;
+                c.font = '600 34px "Noto Serif TC", serif';
+                y = wrapCanvasText(c, messageText, pad + 32, y, innerW - 32, 54);
+
+                c.strokeStyle = pal.accent;
+                c.lineWidth = 4;
+                c.beginPath();
+                c.moveTo(pad + 6, quoteStartY - 18);
+                c.lineTo(pad + 6, y - 14);
+                c.stroke();
+
+                // 一個小舉動（底色卡片）
+                y += isStory ? 76 : 50;
+                const boxTop = y;
+                c.font = '400 28px "Noto Sans TC", sans-serif';
+                const estLines = measureWrappedLines(c, gestureText, innerW - 64);
+                const boxH = 88 + estLines * 44;
+
+                drawRoundedRect(c, pad, boxTop, innerW, boxH, 20);
+                c.fillStyle = 'rgba(0,0,0,0.28)';
+                c.fill();
+                c.strokeStyle = pal.border;
+                c.lineWidth = 1;
+                c.stroke();
+
+                c.fillStyle = pal.muted;
+                c.font = '500 20px "Noto Sans TC", sans-serif';
+                c.fillText('A SMALL GESTURE · 小舉動', pad + 32, boxTop + 44);
+
+                c.fillStyle = pal.text;
+                c.font = '400 28px "Noto Sans TC", sans-serif';
+                wrapCanvasText(c, gestureText, pad + 32, boxTop + 92, innerW - 64, 44);
+
+                // 推薦歌與電影
+                const footerY = H - (isStory ? 110 : 88);
+                const bottomY = Math.max(boxTop + boxH + 46, footerY - 122);
+                c.textAlign = 'left';
+                c.fillStyle = pal.muted;
+                c.font = '400 24px "Noto Sans TC", sans-serif';
+                c.fillText(songText, pad, bottomY);
+                c.fillText(filmText, pad, bottomY + 38);
+
+                // 頁尾
+                c.strokeStyle = pal.border;
+                c.lineWidth = 1.5;
+                c.beginPath();
+                c.moveTo(pad, footerY - 38);
+                c.lineTo(W - pad, footerY - 38);
+                c.stroke();
+
+                c.fillStyle = pal.muted;
+                c.font = '500 20px "Orbitron", "Noto Sans TC", sans-serif';
+                c.textAlign = 'left';
+                c.fillText('SEALED DIARY', pad, footerY);
+                c.textAlign = 'right';
+                c.fillText(scoreText, W - pad, footerY);
+
+                // 直接觸發 PNG 下載
+                const filename = `mood-diary-${currentMood}-${isStory ? '9x16' : '4x5'}-${Date.now()}.png`;
+                const triggerDownload = (url) => {
+                    const link = document.createElement('a');
+                    link.download = filename;
+                    link.href = url;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                };
+
+                if (off.toBlob) {
+                    off.toBlob((blob) => {
+                        if (!blob) {
+                            triggerDownload(off.toDataURL('image/png'));
+                            setFeedback('已下載日記 PNG。');
+                            return;
+                        }
+                        const blobUrl = URL.createObjectURL(blob);
+                        triggerDownload(blobUrl);
+                        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+                        setFeedback('已下載日記 PNG。');
+                    }, 'image/png');
+                } else {
+                    triggerDownload(off.toDataURL('image/png'));
+                    setFeedback('已下載日記 PNG。');
+                }
+            } catch (err) {
+                console.error(err);
+                setFeedback('匯出 PNG 失敗，請再試一次。');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // 事件綁定
+        document.getElementById('todayLabel').textContent = formatToday();
+        document.getElementById('volumeSlider').addEventListener('input', (e) => {
+            if (audioCtx && masterGain && isPlaying) {
+                masterGain.gain.setTargetAtTime(parseFloat(e.target.value), audioCtx.currentTime, 0.05);
+            }
+        });
+        document.getElementById('toggleAudioBtn').addEventListener('click', toggleAudio);
+        document.querySelectorAll('.mood-btn').forEach(btn => {
+            btn.addEventListener('click', () => selectMood(btn.dataset.mood));
+        });
+        document.getElementById('shuffleSongBtn').addEventListener('click', () => drawNextSong(currentMood));
+        document.getElementById('shuffleFilmBtn').addEventListener('click', () => drawNextFilm(currentMood));
+        document.getElementById('promptBtn').addEventListener('click', () => {
+            const prompts = MOODS[currentMood].prompts;
+            promptIdx = (promptIdx + 1) % prompts.length;
+            document.getElementById('promptHint').textContent = prompts[promptIdx];
+        });
+        document.getElementById('drawLineBtn').addEventListener('click', () => {
+            const lines = MOODS[currentMood].lines;
+            document.getElementById('messageInput').value = lines[lineIdx % lines.length];
+            lineIdx += 1;
+        });
+        document.getElementById('drawGestureBtn').addEventListener('click', () => {
+            const gestures = MOODS[currentMood].gestures;
+            document.getElementById('gestureInput').value = gestures[gestureIdx % gestures.length];
+            gestureIdx += 1;
+        });
+        document.querySelectorAll('.ratio-btn').forEach(btn => {
+            btn.addEventListener('click', () => setRatio(btn.dataset.ratio));
+        });
+        document.getElementById('sealBtn').addEventListener('click', sealDiary);
+        document.getElementById('copyDiaryBtn').addEventListener('click', copyDiary);
+        document.getElementById('exportPngBtn').addEventListener('click', exportPng);
+        document.getElementById('clearBoxBtn').addEventListener('click', () => {
+            try { localStorage.removeItem(STORAGE_KEY); } catch {}
+            renderBox();
+            setFeedback('已清空封存盒。');
+        });
+
+        selectMood('joy', { restartAudio: false });
+        renderFilterBar();
+        renderBox();
+    </script>
+</body>
+</html>
